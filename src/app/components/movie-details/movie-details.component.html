@@ -9,8 +9,9 @@
       mat-raised-button
       [color]="isInWatchlist ? 'primary' : 'accent'"
       class="watchlist-button"
+      [class.notify-mode]="isNotifyMode"
       (click)="toggleWatchlist()">
-      <mat-icon>{{ watchlistButtonIcon }}</mat-icon>
+      <mat-icon class="watchlist-icon">{{ watchlistButtonIcon }}</mat-icon>
       {{ watchlistButtonLabel }}
     </button>
   </div>

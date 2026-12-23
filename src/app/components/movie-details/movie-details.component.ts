@@ -112,6 +112,11 @@ export class MovieDetailsComponent implements OnInit {
     return !!this.movie && this.watchlistService.isInList(this.movie.id, this.contentType);
   }
 
+  /** Not tracked yet and not watchable in France: the button offers an alert. */
+  get isNotifyMode(): boolean {
+    return !this.isInWatchlist && !this.isAvailableInFrance;
+  }
+
   get watchlistButtonLabel(): string {
     if (this.isInWatchlist) {
       return 'In Watchlist';
