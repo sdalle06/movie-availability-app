@@ -77,6 +77,7 @@ describe('AppComponent', () => {
 
   it('does not check availability when no platforms selected', async () => {
     await setup([makeItem()]);
+    localStorage.setItem('selectedPlatforms', JSON.stringify([]));
     createApp().detectChanges();
     expect(watchlistSpy.checkAvailability).not.toHaveBeenCalled();
   });

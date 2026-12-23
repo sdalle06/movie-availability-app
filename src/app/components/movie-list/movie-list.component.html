@@ -7,10 +7,7 @@
     </div>
 
     <div class="platforms-section">
-      <app-platform-selector
-        (platformsChange)="onPlatformsChange($event)"
-        [selectedPlatforms]="selectedPlatforms">
-      </app-platform-selector>
+      <app-platform-selector></app-platform-selector>
     </div>
 
     <div *ngIf="!loading && !searchPerformed && recentSearches().length > 0" class="recent-searches slide-up">

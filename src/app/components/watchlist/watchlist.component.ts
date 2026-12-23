@@ -9,6 +9,7 @@ import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { WatchlistService } from '../../services/watchlist.service';
+import { PlatformPreferencesService } from '../../services/platform-preferences.service';
 import { isHomeRegion, isPreferredRegion, isUsableRegion, regionRank } from '../../utils/region.util';
 import { WatchlistItem } from '../../models/tmdb.models';
 
@@ -32,6 +33,7 @@ const MAX_FLAGS = 6;
 })
 export class WatchlistComponent implements OnInit {
   private watchlistService = inject(WatchlistService);
+  private platformPrefs = inject(PlatformPreferencesService);
   private snackBar = inject(MatSnackBar);
   private destroyRef = inject(DestroyRef);
 
@@ -54,7 +56,7 @@ export class WatchlistComponent implements OnInit {
   private posterSize = 'w500';
 
   ngOnInit(): void {
-    const selectedPlatforms = this.readSelectedPlatforms();
+    const selectedPlatforms = this.platformPrefs.selected();
     if (this.items().length === 0 || selectedPlatforms.length === 0) {
       return;
     }
@@ -78,19 +80,6 @@ export class WatchlistComponent implements OnInit {
         this.checking = false;
       }
     });
-  }
-
-  private readSelectedPlatforms(): number[] {
-    const stored = localStorage.getItem('selectedPlatforms');
-    if (!stored) {
-      return [];
-    }
-    try {
-      const parsed = JSON.parse(stored);
-      return Array.isArray(parsed) ? parsed : [];
-    } catch {
-      return [];
-    }
   }
 
   detailLink(item: WatchlistItem): string[] {

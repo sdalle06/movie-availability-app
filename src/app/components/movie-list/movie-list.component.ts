@@ -9,6 +9,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { MovieService } from '../../services/movie.service';
 import { SearchHistoryService } from '../../services/search-history.service';
+import { PlatformPreferencesService } from '../../services/platform-preferences.service';
 import { SearchComponent } from '../search/search.component';
 import { MovieCardComponent } from '../movie-card/movie-card.component';
 import { PlatformSelectorComponent } from '../platform-selector/platform-selector.component';
@@ -33,7 +34,6 @@ import { SearchHistoryEntry, SearchResultItem } from '../../models/tmdb.models';
 export class MovieListComponent implements OnInit {
   movies: SearchResultItem[] = [];
   loading = false;
-  selectedPlatforms: number[] = [];
   searchPerformed = false;
   lastSearchQuery = '';
   lastContentType = 'multi';
@@ -42,6 +42,12 @@ export class MovieListComponent implements OnInit {
 
   readonly recentSearches = inject(SearchHistoryService).entries;
   private searchHistory = inject(SearchHistoryService);
+  private platformPrefs = inject(PlatformPreferencesService);
+
+  /** Selected platforms, persisted by PlatformPreferencesService. */
+  get selectedPlatforms(): number[] {
+    return this.platformPrefs.selected();
+  }
 
   constructor(
     private movieService: MovieService,
@@ -149,11 +155,6 @@ export class MovieListComponent implements OnInit {
 
   onSelectMovie(movieId: number): void {
     this.router.navigate(['/movies', movieId]);
-  }
-
-  onPlatformsChange(platforms: number[]): void {
-    this.selectedPlatforms = platforms;
-    localStorage.setItem('selectedPlatforms', JSON.stringify(platforms));
   }
 
   resetSearch(): void {

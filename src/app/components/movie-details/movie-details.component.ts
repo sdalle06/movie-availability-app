@@ -13,6 +13,7 @@ import { catchError, switchMap } from 'rxjs/operators';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MovieService } from '../../services/movie.service';
 import { WatchlistService } from '../../services/watchlist.service';
+import { PlatformPreferencesService } from '../../services/platform-preferences.service';
 import { isHomeRegion, isPortabilityLocked, isUsableRegion } from '../../utils/region.util';
 import {
   Movie,
@@ -103,7 +104,8 @@ export class MovieDetailsComponent implements OnInit {
     private route: ActivatedRoute,
     private router: Router,
     private movieService: MovieService,
-    private watchlistService: WatchlistService
+    private watchlistService: WatchlistService,
+    private platformPrefs: PlatformPreferencesService
   ) {}
 
   get isInWatchlist(): boolean {
@@ -139,18 +141,7 @@ export class MovieDetailsComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    // Get selected platforms from localStorage if available
-    const storedPlatforms = localStorage.getItem('selectedPlatforms');
-    if (storedPlatforms) {
-      try {
-        const parsed = JSON.parse(storedPlatforms);
-        if (Array.isArray(parsed)) {
-          this.selectedPlatforms = parsed;
-        }
-      } catch {
-        localStorage.removeItem('selectedPlatforms');
-      }
-    }
+    this.selectedPlatforms = this.platformPrefs.selected();
 
     // Combine route.url and route.params to avoid race condition
     combineLatest([this.route.url, this.route.params]).pipe(

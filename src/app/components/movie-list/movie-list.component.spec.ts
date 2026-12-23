@@ -14,6 +14,7 @@ import { MovieService } from '../../services/movie.service';
 import { SearchComponent } from '../search/search.component';
 import { MovieCardComponent } from '../movie-card/movie-card.component';
 import { PlatformSelectorComponent } from '../platform-selector/platform-selector.component';
+import { PlatformPreferencesService } from '../../services/platform-preferences.service';
 
 // Mock components
 @Component({ selector: 'app-search', template: '', standalone: true })
@@ -30,10 +31,7 @@ class MockMovieCardComponent {
 }
 
 @Component({ selector: 'app-platform-selector', template: '', standalone: true })
-class MockPlatformSelectorComponent {
-  @Input() selectedPlatforms: number[] = [];
-  @Output() platformsChange = new EventEmitter<number[]>();
-}
+class MockPlatformSelectorComponent {}
 
 describe('MovieListComponent', () => {
   let component: MovieListComponent;
@@ -227,14 +225,13 @@ describe('MovieListComponent', () => {
     });
   });
 
-  describe('onPlatformsChange', () => {
-    it('should update selected platforms and save to localStorage', () => {
-      const platforms = [8, 9, 337];
+  describe('selectedPlatforms', () => {
+    it('should reflect the persisted platform preferences', () => {
+      const prefs = TestBed.inject(PlatformPreferencesService);
 
-      component.onPlatformsChange(platforms);
+      prefs.set([8, 9, 337]);
 
-      expect(component.selectedPlatforms).toEqual(platforms);
-      expect(localStorage.setItem).toHaveBeenCalledWith('selectedPlatforms', JSON.stringify(platforms));
+      expect(component.selectedPlatforms).toEqual([8, 9, 337]);
     });
   });
 

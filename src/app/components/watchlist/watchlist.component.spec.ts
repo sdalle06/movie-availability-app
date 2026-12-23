@@ -32,7 +32,13 @@ describe('WatchlistComponent', () => {
   let snackBarSpy: jasmine.SpyObj<MatSnackBar>;
   let itemsSignal: ReturnType<typeof signal<WatchlistItem[]>>;
 
-  async function setup(items: WatchlistItem[], nowAvailable: WatchlistItem[] = []): Promise<void> {
+  /** Seeds the saved platform selection before the component (and its services) are created. */
+  async function setup(
+    items: WatchlistItem[],
+    nowAvailable: WatchlistItem[] = [],
+    platforms: number[] = [8]
+  ): Promise<void> {
+    localStorage.setItem('selectedPlatforms', JSON.stringify(platforms));
     itemsSignal = signal<WatchlistItem[]>(items);
     watchlistSpy = jasmine.createSpyObj<WatchlistService>('WatchlistService',
       ['checkAvailability', 'remove', 'clear'], { items: itemsSignal.asReadonly() });
@@ -54,6 +60,7 @@ describe('WatchlistComponent', () => {
     spyOn(snackBarSpy, 'open');
   }
 
+  beforeEach(() => localStorage.clear());
   afterEach(() => localStorage.clear());
 
   it('shows empty state when no items', async () => {
@@ -66,7 +73,6 @@ describe('WatchlistComponent', () => {
 
   it('renders a card per item', async () => {
     await setup([makeItem({ id: 1 }), makeItem({ id: 2, mediaType: 'tv' })]);
-    localStorage.setItem('selectedPlatforms', JSON.stringify([8]));
     fixture.detectChanges();
     const cards = fixture.debugElement.queryAll(By.css('.watch-card'));
     expect(cards.length).toBe(2);
@@ -74,19 +80,17 @@ describe('WatchlistComponent', () => {
 
   it('checks availability on init when platforms set and items exist', async () => {
     await setup([makeItem()]);
-    localStorage.setItem('selectedPlatforms', JSON.stringify([8]));
     fixture.detectChanges();
     expect(watchlistSpy.checkAvailability).toHaveBeenCalledWith([8]);
   });
 
   it('does not check availability when no platforms selected', async () => {
-    await setup([makeItem()]);
+    await setup([makeItem()], [], []);
     fixture.detectChanges();
     expect(watchlistSpy.checkAvailability).not.toHaveBeenCalled();
   });
 
   it('shows a snackbar when an item gains new availability', async () => {
-    localStorage.setItem('selectedPlatforms', JSON.stringify([8]));
     await setup(
       [makeItem({ id: 1, title: 'Dune' })],
       [makeItem({ id: 1, title: 'Dune', offers: ['FR:8'], newOffers: ['FR:8'], available: true })]
@@ -98,7 +102,6 @@ describe('WatchlistComponent', () => {
 
   it('marks usable-available items with the now-available class', async () => {
     await setup([makeItem({ id: 1, available: true, offers: ['FR:8'] })]);
-    localStorage.setItem('selectedPlatforms', JSON.stringify([8]));
     fixture.detectChanges();
     const card = fixture.debugElement.query(By.css('.watch-card'));
     expect(card.nativeElement.classList).toContain('now-available');
@@ -164,7 +167,6 @@ describe('WatchlistComponent', () => {
 
   it('remove delegates to the service and stops navigation', async () => {
     await setup([makeItem({ id: 1 })]);
-    localStorage.setItem('selectedPlatforms', JSON.stringify([8]));
     fixture.detectChanges();
     const event = jasmine.createSpyObj('Event', ['stopPropagation', 'preventDefault']);
     component.remove(makeItem({ id: 1 }), event);

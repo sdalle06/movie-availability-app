@@ -12,11 +12,13 @@ import { of, throwError } from 'rxjs';
 
 import { PlatformSelectorComponent } from './platform-selector.component';
 import { MovieService } from '../../services/movie.service';
+import { PlatformPreferencesService, STORAGE_KEY } from '../../services/platform-preferences.service';
 
 describe('PlatformSelectorComponent', () => {
   let component: PlatformSelectorComponent;
   let fixture: ComponentFixture<PlatformSelectorComponent>;
   let movieServiceSpy: jasmine.SpyObj<MovieService>;
+  let prefs: PlatformPreferencesService;
 
   const mockProviders = {
     results: [
@@ -70,18 +72,16 @@ describe('PlatformSelectorComponent', () => {
   });
 
   beforeEach(() => {
-    spyOn(localStorage, 'getItem').and.returnValue(null);
-    spyOn(localStorage, 'setItem');
-    spyOn(localStorage, 'removeItem');
+    localStorage.clear();
+    prefs = TestBed.inject(PlatformPreferencesService);
+    prefs.clear();
 
     fixture = TestBed.createComponent(PlatformSelectorComponent);
     component = fixture.componentInstance;
-
-    // Override the default behavior of selecting all popular providers
-    component.selectedPlatforms = [];
-
     fixture.detectChanges();
   });
+
+  afterEach(() => localStorage.clear());
 
   it('should create', () => {
     expect(component).toBeTruthy();
@@ -107,99 +107,62 @@ describe('PlatformSelectorComponent', () => {
     expect(component.providers.some(p => p.provider_id === 9 || p.provider_id === 119)).toBeTrue();
   });
 
-  it('should load selected platforms from localStorage if available', () => {
-    fixture = TestBed.createComponent(PlatformSelectorComponent);
-    component = fixture.componentInstance;
+  it('should reflect the persisted selection', () => {
+    prefs.set([8, 9]);
 
-    const savedPlatforms = [8, 9];
-    (localStorage.getItem as jasmine.Spy).and.returnValue(JSON.stringify(savedPlatforms));
-
-    component.ngOnInit();
-
-    expect(localStorage.getItem).toHaveBeenCalledWith('selectedPlatforms');
-    expect(component.selectedPlatforms).toEqual(savedPlatforms);
+    expect(component.selectedPlatforms).toEqual([8, 9]);
   });
 
-  it('should handle invalid JSON in localStorage gracefully', () => {
-    fixture = TestBed.createComponent(PlatformSelectorComponent);
-    component = fixture.componentInstance;
-
-    (localStorage.getItem as jasmine.Spy).and.returnValue('invalid-json');
-
-    component.ngOnInit();
-
-    expect(localStorage.removeItem).toHaveBeenCalledWith('selectedPlatforms');
-  });
-
-  it('should toggle a platform on and off', () => {
-    const platformsChangeSpy = spyOn(component.platformsChange, 'emit');
-
-    component.selectedPlatforms = [8];
+  it('should toggle a platform on and off and persist it', () => {
+    prefs.set([8]);
 
     component.togglePlatform(337);
 
-    expect(component.selectedPlatforms).toContain(337);
-    expect(platformsChangeSpy).toHaveBeenCalledWith([8, 337]);
+    expect(component.selectedPlatforms).toEqual([8, 337]);
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).toEqual([8, 337]);
 
     component.togglePlatform(8);
 
-    expect(component.selectedPlatforms).not.toContain(8);
     expect(component.selectedPlatforms).toEqual([337]);
-    expect(platformsChangeSpy).toHaveBeenCalledWith([337]);
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).toEqual([337]);
   });
 
   it('should update selectedPlatforms immutably (new array identity, original untouched)', () => {
-    const original = [8];
-    component.selectedPlatforms = original;
+    prefs.set([8]);
+    const original = component.selectedPlatforms;
 
     component.togglePlatform(337);
 
     expect(component.selectedPlatforms).not.toBe(original);
-    expect(original).toEqual([8]); // original array was not mutated
+    expect(original).toEqual([8]);
     expect(component.selectedPlatforms).toEqual([8, 337]);
   });
 
-  it('should emit a copy from clearAll, not the live array', () => {
-    component.selectedPlatforms = [8, 337];
-    const platformsChangeSpy = spyOn(component.platformsChange, 'emit');
+  it('should remove saved IDs that are not offered in France once providers load', () => {
+    prefs.set([8, 99999]);
 
-    component.clearAll();
-
-    const emitted = platformsChangeSpy.calls.mostRecent().args[0];
-    expect(emitted).not.toBe(component.selectedPlatforms);
-    expect(emitted).toEqual([]);
-  });
-
-  it('should always emit the resolved selection after providers load', () => {
     const newFixture = TestBed.createComponent(PlatformSelectorComponent);
-    const newComponent = newFixture.componentInstance;
-    const emitSpy = spyOn(newComponent.platformsChange, 'emit');
-    // Simulate cleanup having emptied the selection.
-    (localStorage.getItem as jasmine.Spy).and.returnValue(JSON.stringify([99999]));
-
     newFixture.detectChanges();
 
-    expect(emitSpy).toHaveBeenCalled();
-    // 99999 isn't a valid provider, so it's cleaned out and an empty list emitted.
-    expect(emitSpy.calls.mostRecent().args[0]).toEqual([]);
+    expect(prefs.selected()).toEqual([8]);
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).toEqual([8]);
   });
 
   it('should check if a platform is selected', () => {
-    component.selectedPlatforms = [8, 337];
+    prefs.set([8, 337]);
 
     expect(component.isPlatformSelected(8)).toBeTrue();
     expect(component.isPlatformSelected(337)).toBeTrue();
     expect(component.isPlatformSelected(350)).toBeFalse();
   });
 
-  it('should clear all selected platforms', () => {
-    component.selectedPlatforms = [8, 337, 350];
-    const platformsChangeSpy = spyOn(component.platformsChange, 'emit');
+  it('should clear all selected platforms and persist it', () => {
+    prefs.set([8, 337, 350]);
 
     component.clearAll();
 
     expect(component.selectedPlatforms.length).toBe(0);
-    expect(platformsChangeSpy).toHaveBeenCalledWith([]);
+    expect(localStorage.getItem(STORAGE_KEY)).toBe('[]');
   });
 
   it('should toggle between popular and all providers', () => {

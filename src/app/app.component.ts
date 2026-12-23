@@ -5,6 +5,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { HeaderComponent } from './components/header/header.component';
 import { WatchlistService } from './services/watchlist.service';
+import { PlatformPreferencesService } from './services/platform-preferences.service';
 
 @Component({
   selector: 'app-root',
@@ -17,6 +18,7 @@ export class AppComponent implements OnInit {
   title = 'Movie Availability App';
 
   private watchlistService = inject(WatchlistService);
+  private platformPrefs = inject(PlatformPreferencesService);
   private snackBar = inject(MatSnackBar);
   private destroyRef = inject(DestroyRef);
 
@@ -30,7 +32,7 @@ export class AppComponent implements OnInit {
    * closest thing to a "notification" possible in a backendless SPA.
    */
   private checkWatchlistAvailability(): void {
-    const selectedPlatforms = this.readSelectedPlatforms();
+    const selectedPlatforms = this.platformPrefs.selected();
     if (this.watchlistService.count() === 0 || selectedPlatforms.length === 0) {
       return;
     }
@@ -48,18 +50,5 @@ export class AppComponent implements OnInit {
         );
       }
     });
-  }
-
-  private readSelectedPlatforms(): number[] {
-    const stored = localStorage.getItem('selectedPlatforms');
-    if (!stored) {
-      return [];
-    }
-    try {
-      const parsed = JSON.parse(stored);
-      return Array.isArray(parsed) ? parsed : [];
-    } catch {
-      return [];
-    }
   }
 }

@@ -1,4 +1,4 @@
-import { Component, DestroyRef, EventEmitter, inject, Input, OnInit, Output } from '@angular/core';
+import { Component, DestroyRef, inject, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -11,6 +11,7 @@ import { forkJoin } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { MovieService } from '../../services/movie.service';
+import { DEFAULT_PLATFORM_IDS, PlatformPreferencesService } from '../../services/platform-preferences.service';
 import { WatchProvider } from '../../models/tmdb.models';
 
 @Component({
@@ -30,9 +31,6 @@ import { WatchProvider } from '../../models/tmdb.models';
   styleUrls: ['./platform-selector.component.scss']
 })
 export class PlatformSelectorComponent implements OnInit {
-  @Input() selectedPlatforms: number[] = [];
-  @Output() platformsChange = new EventEmitter<number[]>();
-
   providers: WatchProvider[] = [];
   allProviders: WatchProvider[] = [];
   popularProviders: WatchProvider[] = [];
@@ -41,42 +39,24 @@ export class PlatformSelectorComponent implements OnInit {
   error = '';
 
   private destroyRef = inject(DestroyRef);
+  private movieService = inject(MovieService);
+  private platformPrefs = inject(PlatformPreferencesService);
 
-  // Define popular streaming services (in order of popularity)
-  popularProviderIds: number[] = [
-    8,    // Netflix
-    119,  // Amazon Prime Video
-    337,  // Disney+
-    350,  // Apple TV+
-    531,  // Paramount+
-    1899, // Max
-  ];
+  /** Popular streaming services (in order of popularity). */
+  readonly popularProviderIds: readonly number[] = DEFAULT_PLATFORM_IDS;
 
-  constructor(private movieService: MovieService) {}
+  /** Current selection, read from the persisted preferences. */
+  get selectedPlatforms(): number[] {
+    return this.platformPrefs.selected();
+  }
 
   ngOnInit(): void {
-    // Load selected platforms from localStorage if available
-    const storedPlatforms = localStorage.getItem('selectedPlatforms');
-    if (storedPlatforms) {
-      try {
-        const parsed = JSON.parse(storedPlatforms);
-        if (Array.isArray(parsed)) {
-          this.selectedPlatforms = parsed;
-        }
-      } catch {
-        localStorage.removeItem('selectedPlatforms');
-      }
-    } else {
-      // If no platforms are selected, select all popular providers by default
-      this.selectedPlatforms = [...this.popularProviderIds];
-      localStorage.setItem('selectedPlatforms', JSON.stringify(this.selectedPlatforms));
-    }
-
     this.loadProviders();
   }
 
   loadProviders(): void {
     this.loading = true;
+    this.error = '';
 
     forkJoin({
       global: this.movieService.getWatchProvidersByRegion(),
@@ -108,31 +88,20 @@ export class PlatformSelectorComponent implements OnInit {
         // Get popular providers based on our predefined list
         this.popularProviders = this.allProviders
           .filter(provider => this.popularProviderIds.includes(provider.provider_id))
-          .sort((a, b) => {
-            const indexA = this.popularProviderIds.indexOf(a.provider_id);
-            const indexB = this.popularProviderIds.indexOf(b.provider_id);
-            return indexA - indexB;
-          });
+          .sort((a, b) =>
+            this.popularProviderIds.indexOf(a.provider_id) - this.popularProviderIds.indexOf(b.provider_id)
+          );
 
-        if (!this.allProviders) this.allProviders = [];
-        if (!this.popularProviders) this.popularProviders = [];
-
-        // By default, show only popular providers
         this.providers = this.showAllProviders ? this.allProviders : this.popularProviders;
 
-        // Clean up selectedPlatforms: remove any IDs not present in allProviders
+        // Drop any saved IDs that are no longer offered in France.
         const validIds = new Set(this.allProviders.map(p => p.provider_id));
         const cleaned = this.selectedPlatforms.filter(id => validIds.has(id));
         if (cleaned.length !== this.selectedPlatforms.length) {
-          this.selectedPlatforms = cleaned;
-          localStorage.setItem('selectedPlatforms', JSON.stringify(this.selectedPlatforms));
+          this.platformPrefs.set(cleaned);
         }
 
         this.loading = false;
-
-        // Always emit the resolved selection (even when empty) so the parent
-        // and localStorage never hold a stale list after cleanup.
-        this.platformsChange.emit([...this.selectedPlatforms]);
       },
       error: (err) => {
         console.error('Error loading providers:', err);
@@ -143,18 +112,11 @@ export class PlatformSelectorComponent implements OnInit {
   }
 
   togglePlatform(providerId: number): void {
-    // Immutable update so the array identity changes and bound children
-    // (movie cards, details) re-evaluate their availability inputs.
-    this.selectedPlatforms = this.selectedPlatforms.includes(providerId)
-      ? this.selectedPlatforms.filter(id => id !== providerId)
-      : [...this.selectedPlatforms, providerId];
-
-    localStorage.setItem('selectedPlatforms', JSON.stringify(this.selectedPlatforms));
-    this.platformsChange.emit([...this.selectedPlatforms]);
+    this.platformPrefs.toggle(providerId);
   }
 
   isPlatformSelected(providerId: number): boolean {
-    return this.selectedPlatforms.includes(providerId);
+    return this.platformPrefs.isSelected(providerId);
   }
 
   get visibleSelectedCount(): number {
@@ -163,9 +125,7 @@ export class PlatformSelectorComponent implements OnInit {
   }
 
   clearAll(): void {
-    this.selectedPlatforms = [];
-    localStorage.setItem('selectedPlatforms', JSON.stringify(this.selectedPlatforms));
-    this.platformsChange.emit([...this.selectedPlatforms]);
+    this.platformPrefs.clear();
   }
 
   toggleShowAllProviders(): void {
